@@ -250,7 +250,7 @@ export default function FaceMatching() {
                   playsInline
                   className="rounded-xl w-full bg-gray-900"
                 />
-                <div className="flex gap-3 justify-center">
+                <div className="flex flex-col sm:flex-row gap-3 justify-center">
                   <button
                     onClick={changeMode}
                     className="px-6 py-3 bg-gray-500 text-white rounded-lg hover:bg-gray-600 transition-colors"
@@ -313,7 +313,7 @@ export default function FaceMatching() {
                   {matchResult.isMatch ? (
                     <>
                       <CheckCircle className="w-5 h-5" />
-                      Cocok {matchResult.confidence ? `(${matchResult.confidence.toFixed(1)}%)` : ''}
+                      Cocok {matchResult.confidence ? `(${(matchResult.confidence * 100).toFixed(1)}%)` : ''}
                     </>
                   ) : (
                     <>
@@ -325,7 +325,7 @@ export default function FaceMatching() {
               )}
             </div>
 
-            <div className="flex gap-3 justify-center">
+            <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <button
                 onClick={reset}
                 className="px-6 py-3 bg-gray-500 text-white rounded-lg hover:bg-gray-600 transition-colors flex items-center gap-2"
