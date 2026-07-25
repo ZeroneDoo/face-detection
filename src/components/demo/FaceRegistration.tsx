@@ -31,24 +31,6 @@ export default function FaceRegistration({ onComplete }: { onComplete: (faceBase
     setMounted(true);
   }, []);
 
-  if (!mounted) {
-    return (
-      <div className="space-y-6">
-        <div className="text-center">
-          <h2 className="text-2xl font-bold tracking-tight">Step 1: Register Your Face</h2>
-          <p className="mt-2 text-zinc-500 dark:text-zinc-400">
-            Capture or upload a clear photo of your face. This will be stored locally for verification.
-          </p>
-        </div>
-        <div className="relative aspect-video rounded-xl overflow-hidden bg-zinc-100 dark:bg-zinc-800">
-          <div className="flex h-full items-center justify-center text-zinc-500 dark:text-zinc-400">
-            Loading...
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   // Enumerate cameras
   useEffect(() => {
     const enumerate = async () => {
@@ -90,6 +72,24 @@ export default function FaceRegistration({ onComplete }: { onComplete: (faceBase
       streamRef.current = null;
     };
   }, [activeTab, selectedCameraId]);
+
+  if (!mounted) {
+    return (
+      <div className="space-y-6">
+        <div className="text-center">
+          <h2 className="text-2xl font-bold tracking-tight">Step 1: Register Your Face</h2>
+          <p className="mt-2 text-zinc-500 dark:text-zinc-400">
+            Capture or upload a clear photo of your face. This will be stored locally for verification.
+          </p>
+        </div>
+        <div className="relative aspect-video rounded-xl overflow-hidden bg-zinc-100 dark:bg-zinc-800">
+          <div className="flex h-full items-center justify-center text-zinc-500 dark:text-zinc-400">
+            Loading...
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const captureFrame = () => {
     const video = videoRef.current;
