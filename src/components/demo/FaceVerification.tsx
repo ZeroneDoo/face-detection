@@ -16,7 +16,7 @@ type CameraDevice = {
   label: string;
 };
 
-export default function FaceVerification() {
+export default function FaceVerification({ onClear }: { onClear?: () => void }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -30,7 +30,10 @@ export default function FaceVerification() {
   const [selectedCameraId, setSelectedCameraId] = useState<string>("");
   const [isCameraActive, setIsCameraActive] = useState(false);
   const intervalRef = useRef<number | undefined>(undefined);
+  const abortRef = useRef<AbortController | null>(null);
   const [mounted, setMounted] = useState(false);
+  const [shouldContinueAutoVerify, setShouldContinueAutoVerify] = useState(true);
+  const [isCancelled, setIsCancelled] = useState(false);
 
   useEffect(() => {
     setMounted(true);
@@ -77,9 +80,11 @@ export default function FaceVerification() {
       .getUserMedia({ video: { deviceId: { exact: selectedCameraId } }, audio: false })
       .then((newStream) => {
         streamRef.current = newStream;
+        console.log(newStream)
         setIsCameraActive(true);
       })
       .catch(() => {
+        console.log("errir")
         setError("Camera access denied. Please allow camera permission.");
         setIsCameraActive(false);
       });
@@ -100,19 +105,27 @@ export default function FaceVerification() {
   }, [isCameraActive]);
 
   // Capture and send frame for verification
-  const verifyFrame = useCallback(async () => {
+  const verifyFrame = useCallback(async (): Promise<boolean> => {
     const video = videoRef.current;
     const canvas = canvasRef.current;
-    if (!video || !canvas || !registeredFace || isVerifying) return;
+    if (!video || !canvas || !registeredFace || isVerifying) return true;
+
+    // Check camera availability: stream exists, tracks are live, video has dimensions
+    const stream = streamRef.current;
+    const hasActiveStream = stream && stream.getTracks().some((t) => t.readyState === "live");
+    if (!hasActiveStream || video.videoWidth === 0 || video.videoHeight === 0) {
+      setError("Camera not available. Please check camera permission or try switching cameras.");
+      return true; // Continue retrying
+    }
 
     // Ensure video is ready (has dimensions)
     if (video.videoWidth === 0 || video.videoHeight === 0) {
       setError("Video not ready yet. Please wait a moment and try again.");
-      return;
+      return true; // Continue retrying
     }
 
     const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+    if (!ctx) return true;
 
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
@@ -125,6 +138,7 @@ export default function FaceVerification() {
     setError(null);
 
     try {
+      abortRef.current = new AbortController();
       const response = await fetch(API_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -132,36 +146,65 @@ export default function FaceVerification() {
           ref: registeredFace,
           real: currentFaceBase64,
         }),
+        signal: abortRef.current.signal,
       });
 
       const data = await response.json();
       setResult(data as VerificationResult);
+
+      // Determine if we should continue auto-verifying
+      // Stop if: successful match with score >= 85
+      // Continue if: error (400), network error, or confidence < 0.85
+      const score = data?.score ?? 0;
+      // const isMatch = data?.message === "FACE MATCH";
+      const shouldContinue = !response.ok || score < 0.85;
+
+      return shouldContinue;
     } catch (err) {
-      console.log(err)
+      if (err instanceof DOMException && err.name === "AbortError") return false;
       setError("Verification failed. Please check your connection.");
+      return true; // Continue retrying on network error
     } finally {
+      abortRef.current = null;
       setIsVerifying(false);
     }
   }, [registeredFace, isVerifying]);
 
-  // Auto-verify every 2 seconds
+  // Auto-verify every 2 seconds (only continues on failure conditions)
   useEffect(() => {
-    if (!hasRegisteredFace) return;
+    if (!hasRegisteredFace || !shouldContinueAutoVerify || isCancelled) return;
 
-    intervalRef.current = window.setInterval(() => {
-      verifyFrame();
+    const runVerification = async () => {
+      const shouldContinue = await verifyFrame();
       setFrameCount((c) => c + 1);
-    }, 2000);
+
+      if (!shouldContinue) {
+        setShouldContinueAutoVerify(false);
+        if (intervalRef.current) clearInterval(intervalRef.current);
+      }
+    };
+
+    intervalRef.current = window.setInterval(runVerification, 2000);
 
     return () => {
       if (intervalRef.current) clearInterval(intervalRef.current);
     };
-  }, [hasRegisteredFace, verifyFrame]);
+  }, [hasRegisteredFace, verifyFrame, shouldContinueAutoVerify, isCancelled]);
 
-  // Manual verify button
-  const handleManualVerify = () => {
-    verifyFrame();
+  // Reset auto-verify state when face registration changes
+    useEffect(() => {
+      setShouldContinueAutoVerify(true);
+    }, [hasRegisteredFace]);
+
+    // Manual verify button
+  const handleManualVerify = async () => {
+    const shouldContinue = await verifyFrame();
     setFrameCount((c) => c + 1);
+
+    if (!shouldContinue) {
+      setShouldContinueAutoVerify(false);
+      if (intervalRef.current) clearInterval(intervalRef.current);
+    }
   };
 
   const switchCamera = (deviceId: string) => {
@@ -247,7 +290,7 @@ export default function FaceVerification() {
               autoPlay
               playsInline
               muted
-              className="w-full h-full object-cover"
+              className="w-full h-full object-cover -scale-x-100"
             />
             <canvas ref={canvasRef} className="hidden" />
             {/* Face guide overlay */}
@@ -320,18 +363,35 @@ export default function FaceVerification() {
         </div>
       )}
 
-      {/* Reset button */}
+      {/* Cancel button */}
       <div className="flex justify-center">
         <button
-          onClick={() => localStorage.removeItem(STORAGE_KEY)}
+          onClick={() => {
+            if (isCancelled) {
+              setError(null);
+              setIsCancelled(false);
+              setShouldContinueAutoVerify(true);
+              return;
+            }
+
+            abortRef.current?.abort();
+            if (intervalRef.current) clearInterval(intervalRef.current);
+            setShouldContinueAutoVerify(false);
+            setIsCancelled(true);
+          }}
           className="inline-flex items-center gap-2 rounded-full border border-zinc-200 px-5 py-2.5 text-sm font-medium text-zinc-600 transition-colors hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800"
         >
-          <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M3 6h18" />
-            <path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6" />
-            <path d="M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2" />
-          </svg>
-          Clear Registered Face
+          {isCancelled ? (
+            <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+          ) : (
+            <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          )}
+          {isCancelled ? "Verify Again" : "Cancel"}
         </button>
       </div>
     </div>

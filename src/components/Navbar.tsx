@@ -26,12 +26,6 @@ export default function Navbar() {
         </Link>
 
         <div className="hidden items-center gap-8 text-sm font-medium text-zinc-600 sm:flex dark:text-zinc-400">
-          <Link
-            href="/demo"
-            className="transition-colors hover:text-zinc-900 dark:hover:text-zinc-100"
-          >
-            Live Demo
-          </Link>
           <a href="#features" className="transition-colors hover:text-zinc-900 dark:hover:text-zinc-100">
             Features
           </a>
@@ -40,12 +34,12 @@ export default function Navbar() {
           </a>
         </div>
 
-        <a
-          href="#"
+        <Link
+          href="/demo"
           className="inline-flex h-9 items-center justify-center rounded-full bg-zinc-900 px-5 text-sm font-medium text-white transition-colors hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
         >
-          Get Started
-        </a>
+          Try Demo
+        </Link>
       </div>
     </nav>
   );

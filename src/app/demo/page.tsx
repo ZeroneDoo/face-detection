@@ -5,6 +5,8 @@ export const dynamic = "force-dynamic";
 import { useState, useEffect } from "react";
 import FaceRegistration from "@/components/demo/FaceRegistration";
 import FaceVerification from "@/components/demo/FaceVerification";
+import Navbar from "@/components/Navbar";
+import Footer from "@/components/Footer";
 
 const STORAGE_KEY = "facedetect_registered_face";
 
@@ -33,8 +35,10 @@ export default function DemoPage() {
   };
 
   return (
-    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 py-12 px-4">
-      <div className="mx-auto max-w-2xl">
+    <>
+      <Navbar />
+      <main className="flex-1 min-h-screen bg-zinc-50 dark:bg-zinc-950 py-12 px-4">
+        <div className="mx-auto max-w-2xl">
         {/* Progress indicator */}
         <div className="mb-8 flex items-center justify-between">
           <div
@@ -81,7 +85,7 @@ export default function DemoPage() {
           {step === 1 && (
             <FaceRegistration onComplete={handleRegistrationComplete} />
           )}
-          {step === 2 && <FaceVerification />}
+          {step === 2 && <FaceVerification onClear={handleReset} />}
         </div>
 
         {/* Reset link */}
@@ -124,6 +128,8 @@ export default function DemoPage() {
           </ul>
         </div>
       </div>
-    </div>
+    </main>
+    <Footer />
+  </>
   );
 }
